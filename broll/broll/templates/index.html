@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabina di regia · B-roll</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e7e9ee; --muted:#8b92a1; --accent:#ff5a36; }
+  * { box-sizing:border-box } body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text) }
+  header { display:flex; align-items:center; gap:24px; padding:16px 28px; border-bottom:1px solid var(--line) }
+  header h1 { font-size:17px; margin:0; letter-spacing:.02em } header h1 span { color:var(--accent) }
+  .stats { display:flex; gap:20px; color:var(--muted); margin-left:auto } .stats b { color:var(--text); font-size:16px }
+  main { display:grid; grid-template-columns:320px 1fr; gap:24px; padding:24px 28px }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px }
+  .panel h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 12px }
+  label { display:block; color:var(--muted); font-size:12px; margin:10px 0 4px }
+  input[type=text], input[type=search], select { width:100%; padding:9px 10px; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px }
+  .drop { border:2px dashed var(--line); border-radius:8px; padding:26px 10px; text-align:center; color:var(--muted); cursor:pointer }
+  .drop.over { border-color:var(--accent); color:var(--text) }
+  .chips { display:flex; flex-wrap:wrap; gap:6px } .chips label { margin:0; display:inline-flex; gap:4px; padding:4px 9px; border:1px solid var(--line); border-radius:99px; color:var(--text); cursor:pointer }
+  .chips input { display:none } .chips label:has(input:checked) { background:var(--accent); border-color:var(--accent) }
+  button { margin-top:14px; width:100%; padding:10px; background:var(--accent); color:#fff; border:0; border-radius:6px; font-weight:600; cursor:pointer }
+  .search { display:flex; gap:10px; margin-bottom:14px } .search input { font-size:15px; padding:12px 14px } .search button { width:auto; margin:0; padding:0 22px }
+  .interp { color:var(--muted); margin:-4px 0 16px } .interp b { color:var(--text) }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px,1fr)); gap:16px }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden }
+  .card video { width:100%; aspect-ratio:16/9; background:#000; display:block; object-fit:cover }
+  .card .body { padding:10px 12px } .meta { color:var(--muted); font-size:12px }
+  .tag { display:inline-block; font-size:11px; padding:2px 7px; border-radius:99px; background:#252a35; margin:4px 4px 0 0 }
+  .tag.e { background:#3a2019; color:#ffb4a1 }
+  details summary { cursor:pointer; color:var(--muted); font-size:12px; margin-top:8px }
+  details button { margin-top:8px; padding:7px }
+  .empty { color:var(--muted); padding:60px; text-align:center; border:1px dashed var(--line); border-radius:10px }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cabina di regia <span>· B-roll</span></h1>
+  <div class="stats">
+    <div><b>{{ stats.n }}</b> clip</div>
+    <div><b>{{ (stats.d/60)|round(1) }}</b> min</div>
+    <div><b>{{ stats.p or 0 }}</b> da Pexels</div>
+  </div>
+</header>
+<main>
+  <aside class="panel">
+    <h2>Carica video</h2>
+    <form action="/carica" method="post" enctype="multipart/form-data" id="up">
+      <div class="drop" id="drop">Trascina qui i video<br><small>oppure clicca per sceglierli</small></div>
+      <input type="file" name="video" id="file" accept="video/*" multiple hidden>
+      <div id="names" class="meta"></div>
+      <label>Descrizione</label><input type="text" name="descrizione" placeholder="es. alba sul lago, drone">
+      <label>Emozioni</label>
+      <div class="chips">{% for e in emozioni %}<label><input type="checkbox" name="emozioni" value="{{e}}">{{e}}</label>{% endfor %}</div>
+      <label>Altre emozioni (separate da virgola)</label><input type="text" name="altre">
+      <label>Momenti</label><input type="text" name="momenti" placeholder="nuovo inizio, attesa, chiusura">
+      <label>Tag</label><input type="text" name="tag" placeholder="lago, drone, mattina">
+      <button>Carica nell'archivio</button>
+    </form>
+  </aside>
+  <section>
+    <form class="search" method="get">
+      <input type="search" name="q" value="{{ q }}" placeholder="Descrivi un'emozione o un momento… es. «la tensione prima del lancio»">
+      <button>Trova</button>
+    </form>
+    {% if interp %}
+      <p class="interp">Emozioni riconosciute: <b>{{ interp.emozioni|join(', ') or 'nessuna, cerco per parole' }}</b>
+      {% if interp.visivi %} · immagini cercate: {{ interp.visivi[:6]|join(', ') }}{% endif %}</p>
+    {% endif %}
+    {% if clips %}
+    <div class="grid">
+      {% for c in clips %}
+      <div class="card">
+        {% set rel = c.path.split('/library/')[1] if c.path else '' %}
+        <video src="/media/{{ rel }}" poster="/media/thumbs/{{ c.id }}.jpg" preload="none" muted controls></video>
+        <div class="body">
+          <div><b>#{{ c.id }}</b> {{ c.description }}</div>
+          <div class="meta">{{ c.duration }}s · {{ c.width }}×{{ c.height }} · {{ c.source }}{% if c.rating %} · ★{{ c.rating }}{% endif %}{% if c.times_used %} · usato {{ c.times_used }}×{% endif %}</div>
+          <div>{% for e in c.emotions %}<span class="tag e">{{ e }}</span>{% endfor %}{% for t in c.moments + c.tags %}<span class="tag">{{ t }}</span>{% endfor %}</div>
+          <details><summary>Modifica</summary>
+            <form action="/clip/{{ c.id }}" method="post">
+              <label>Descrizione</label><input type="text" name="descrizione" value="{{ c.description }}">
+              <label>Emozioni</label><input type="text" name="emozioni" value="{{ c.emotions|join(', ') }}">
+              <label>Momenti</label><input type="text" name="momenti" value="{{ c.moments|join(', ') }}">
+              <label>Tag</label><input type="text" name="tag" value="{{ c.tags|join(', ') }}">
+              <label>Voto</label><select name="voto"><option value="">—</option>{% for v in range(1,6) %}<option {{ 'selected' if c.rating==v }}>{{ v }}</option>{% endfor %}</select>
+              <button>Salva</button>
+            </form>
+          </details>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+      <div class="empty">{{ 'Nessun clip adatto: prova altre parole o carica nuovi video.' if q else "L'archivio è vuoto: carica i primi video dal pannello a sinistra." }}</div>
+    {% endif %}
+  </section>
+</main>
+<script>
+  const drop = document.getElementById('drop'), file = document.getElementById('file'), names = document.getElementById('names');
+  drop.onclick = () => file.click();
+  file.onchange = () => names.textContent = [...file.files].map(f => f.name).join(', ');
+  ['dragover','dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over') }));
+  ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over') }));
+  drop.addEventListener('drop', e => { file.files = e.dataTransfer.files; file.onchange() });
+</script>
+</body>
+</html>

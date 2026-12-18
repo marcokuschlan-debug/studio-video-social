@@ -1,0 +1,7 @@
+repos/
+node_modules/
+.venv/
+.env
+broll/library/
+__pycache__/
+*.png
